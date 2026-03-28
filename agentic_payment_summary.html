@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>에이전트 결제 인프라 총정리 2026</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR',sans-serif;background:#f8f7f4;color:#1a1a18;font-size:14px;line-height:1.6}
+  .container{max-width:960px;margin:0 auto;padding:32px 20px}
+  h1{font-size:22px;font-weight:600;margin-bottom:4px}
+  .subtitle{font-size:13px;color:#888780;margin-bottom:28px}
+  .tab-bar{display:flex;gap:8px;margin-bottom:24px;flex-wrap:wrap}
+  .tab-btn{padding:7px 16px;font-size:13px;font-weight:500;border:1px solid #d3d1c7;background:transparent;color:#5f5e5a;border-radius:6px;cursor:pointer;transition:all .15s}
+  .tab-btn.active{background:#f1efe8;color:#1a1a18;border-color:#888780}
+  .tab-btn:hover:not(.active){background:#f1efe8}
+  .panel{display:none}.panel.active{display:block}
+  .layer-label{font-size:11px;color:#888780;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 7px}
+  .flow-row{display:flex;gap:6px;align-items:stretch;margin-bottom:8px;flex-wrap:wrap}
+  .flow-node{flex:1;border:1px solid #d3d1c7;border-radius:8px;padding:9px 11px;font-size:12px;min-width:100px;background:#fff}
+  .flow-node-title{font-weight:600;font-size:13px;margin-bottom:3px;color:#1a1a18}
+  .flow-node-sub{font-size:11px;color:#888780}
+  .flow-arrow{display:flex;align-items:center;color:#b4b2a9;font-size:18px;flex-shrink:0;padding-top:2px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .card{border:1px solid #d3d1c7;border-radius:10px;padding:14px 16px;background:#fff}
+  .card-title{font-weight:600;font-size:14px;margin-bottom:10px;color:#1a1a18}
+  .kv{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid #f1efe8;gap:8px}
+  .kv:last-child{border-bottom:none}
+  .kv-key{color:#888780;flex-shrink:0}
+  .kv-val{font-weight:500;color:#1a1a18;text-align:right}
+  .badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;margin-right:4px;margin-bottom:4px}
+  .badge-purple{background:#EEEDFE;color:#3C3489}
+  .badge-blue{background:#E6F1FB;color:#0C447C}
+  .badge-coral{background:#FAECE7;color:#712B13}
+  .badge-teal{background:#E1F5EE;color:#085041}
+  .badge-amber{background:#FAEEDA;color:#633806}
+  .badge-gray{background:#F1EFE8;color:#444441}
+  .badge-red{background:#FCEBEB;color:#791F1F}
+  .note{font-size:12px;color:#888780;border-left:3px solid #d3d1c7;padding:8px 12px;margin:12px 0;background:#f8f7f4;border-radius:0 6px 6px 0}
+  .section-title{font-size:15px;font-weight:600;margin:0 0 14px;color:#1a1a18}
+  .proto-card{border:1px solid #d3d1c7;border-radius:10px;padding:14px 16px;margin-bottom:10px;background:#fff;cursor:pointer;transition:border-color .15s}
+  .proto-card:hover{border-color:#888780}
+  .compare-box{border:1px solid #d3d1c7;border-radius:10px;padding:14px;background:#fff}
+  .flow-path{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+  .flow-step{background:#f1efe8;border-radius:6px;padding:6px 10px;font-size:12px;text-align:center;min-width:80px}
+  .flow-step-label{font-size:10px;color:#888780;margin-bottom:1px}
+  .flow-step-val{font-weight:600;color:#1a1a18}
+  .amazon-box{background:#fcebeb;border:1px solid #f7c1c1;border-radius:8px;padding:12px 14px;margin-top:10px}
+  .highlight-box{background:#EEEDFE;border-radius:8px;padding:12px 14px;margin:12px 0}
+  .two-col{display:flex;gap:12px}
+  .two-col>div{flex:1;background:#f8f7f4;border-radius:8px;padding:10px 12px}
+  @media(max-width:600px){
+    .grid2,.grid3,.grid5{grid-template-columns:1fr}
+    .two-col{flex-direction:column}
+    .flow-row{flex-direction:column}
+    .flow-arrow{transform:rotate(90deg);justify-content:center}
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>에이전트 결제(Agentic Payment) 인프라 총정리</h1>
+<p class="subtitle">2026년 3월 기준 · PANews 아티클 + 업계 자료 기반</p>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="showTab('stack')">레이어 스택</button>
+  <button class="tab-btn" onclick="showTab('protocols')">프로토콜 비교</button>
+  <button class="tab-btn" onclick="showTab('flows')">진입점별 흐름</button>
+  <button class="tab-btn" onclick="showTab('rail')">결제 레일 심화</button>
+</div>
+
+<!-- ═══ TAB 1: 레이어 스택 ═══ -->
+<div id="tab-stack" class="panel active">
+<p class="section-title">에이전트 결제 인프라 스택 — 6개 레이어</p>
+
+<div class="layer-label">L1 · 진입점 — 거래 의도가 발생하는 곳</div>
+<div class="grid5">
+  <div class="flow-node">
+    <div class="flow-node-title">ChatGPT</div>
+    <span class="badge badge-purple">ACP</span>
+    <div class="flow-node-sub">대화형 · 50M 쇼핑쿼리/일</div>
+  </div>
+  <div class="flow-node">
+    <div class="flow-node-title">Google / Gemini</div>
+    <span class="badge badge-blue">UCP</span>
+    <div class="flow-node-sub">검색 기반 · 구매 의도 직결</div>
+  </div>
+  <div class="flow-node">
+    <div class="flow-node-title">MS Copilot</div>
+    <span class="badge badge-purple">ACP</span>
+    <div class="flow-node-sub">Shopify 자동등록</div>
+  </div>
+  <div class="flow-node">
+    <div class="flow-node-title">Perplexity</div>
+    <span class="badge badge-teal">PayPal</span>
+    <div class="flow-node-sub">5000+ 가맹점</div>
+  </div>
+  <div class="flow-node">
+    <div class="flow-node-title">자율 에이전트</div>
+    <span class="badge badge-coral">MPP</span><span class="badge badge-coral">x402</span>
+    <div class="flow-node-sub">API·컴퓨팅 자율 결제</div>
+  </div>
+</div>
+
+<div class="layer-label">L2 · 커머스 오케스트레이션 — 발견→구매 전 과정</div>
+<div class="grid2">
+  <div class="card">
+    <div class="card-title">ACP <span style="font-size:12px;font-weight:400;color:#888780">OpenAI + Stripe · 2025.09</span></div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">채팅→구매 · 체크아웃 집중 · SPT 토큰 위임 · 분쟁·환불 포함</div>
+  </div>
+  <div class="card">
+    <div class="card-title">UCP <span style="font-size:12px;font-weight:400;color:#888780">Google + Shopify · 2026.01</span></div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">검색→구매 전 과정 · 발견·카탈로그·주문관리 · MCP·A2A·AP2 연동</div>
+  </div>
+</div>
+<div class="note">M2M(자율 에이전트) 경로는 커머스 레이어 없음 — 직접 결제 레일로 이동</div>
+
+<div class="layer-label">L3 · 승인/신뢰 — "누가 얼마를 쓸 수 있는가" ← 핵심 장벽</div>
+<div class="grid3">
+  <div class="card">
+    <div class="card-title">Stripe SPT</div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">1회용 토큰 · 카드 정보 미노출 · ACP 전용</div>
+  </div>
+  <div class="card">
+    <div class="card-title">AP2 mandate</div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">암호화 위임장 · 사전 동의 증명 · 취소 가능 · Google 생태계</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Visa TAP / ERC-8004</div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">신뢰 에이전트 식별 · 멀티에이전트 예산 위임 · 컨트랙트 강제</div>
+  </div>
+</div>
+
+<div class="layer-label">L4 · 결제 레일 — 실제 돈이 움직이는 방식</div>
+<div class="grid2">
+  <div class="card">
+    <div class="card-title">MPP <span style="font-size:12px;font-weight:400;color:#888780">Stripe + Tempo · 2026.03</span></div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">세션 사전예치 → 오프체인 바우처 → 세션 종료 시 1회 정산 · 카드+스테이블코인 · 100k TPS · ACP와 병행 가능</div>
+  </div>
+  <div class="card">
+    <div class="card-title">x402 <span style="font-size:12px;font-weight:400;color:#888780">Coinbase · V1 2025.09 / V2 2025.12</span></div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">HTTP 402 헤더 내 즉시 정산 · V1=요청마다 서명(stateless) → V2=세션 도입 · USDC 전용 · API·데이터 특화</div>
+  </div>
+</div>
+
+<div class="layer-label">L5 · 지갑 — 자금 보관 주체</div>
+<div class="grid3">
+  <div class="card">
+    <div class="card-title">Agentic Wallets</div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">AI 전용 · 자율 지출·수취 · 인간 지갑 불필요 · M2M 전용</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Google Wallet</div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">카드·배송 자동입력 · Google 표면 내 완결 · UCP 전용</div>
+  </div>
+  <div class="card">
+    <div class="card-title">PayPal Wallet</div>
+    <div style="font-size:12px;color:#5f5e5a;line-height:1.7">결제수단 + 가맹점 채널 2역할 · 430M 계정 · ACP·Perplexity 연동</div>
+  </div>
+</div>
+
+<div class="layer-label">L6 · 통화/정산 — 기계가 사용하는 돈</div>
+<div class="grid5">
+  <div class="flow-node">
+    <div class="flow-node-title">USDC (Circle)</div>
+    <div class="flow-node-sub">$0.000001 단위 · Nanopayments</div>
+  </div>
+  <div class="flow-node">
+    <div class="flow-node-title">USDT (Tether)</div>
+    <div class="flow-node-sub">글로벌 기축통화 역할</div>
+  </div>
+  <div class="flow-node">
+    <div class="flow-node-title">카드 (법정화폐)</div>
+    <div class="flow-node-sub">SPT 토큰화 · 기존 레일</div>
+  </div>
+  <div class="flow-node">
+    <div class="flow-node-title">Base L2</div>
+    <div class="flow-node-sub">200ms · 가스비 0.001¢</div>
+  </div>
+  <div class="flow-node">
+    <div class="flow-node-title">Tempo (L1)</div>
+    <div class="flow-node-sub">MPP 전용 정산 체인</div>
+  </div>
+</div>
+
+<div class="highlight-box" style="margin-top:16px">
+  <div style="font-size:13px;font-weight:600;margin-bottom:4px">핵심 논지 (PANews 아티클)</div>
+  <div style="font-size:12px;color:#3C3489;line-height:1.7">진짜 장벽은 결제 기술(L4)이 아니라 승인 시스템(L3)이다. 프로토콜·지갑·통화가 모두 갖춰져도 "누가 얼마를 어떤 조건으로 쓸 수 있는가"가 해결되지 않으면 에이전트 결제는 작동하지 않는다. 5단계 도입 경로: AI 의사결정 보조 → 프로세스 시작 → 제한적 사전승인 → 에이전트 자체 지갑 → 기계 간 자동 결제.</div>
+</div>
+</div>
+
+<!-- ═══ TAB 2: 프로토콜 비교 ═══ -->
+<div id="tab-protocols" class="panel">
+<p class="section-title">주요 프로토콜 비교 — 레이어별 역할</p>
+
+<div class="proto-card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+    <div><span style="font-weight:700;font-size:15px">ACP</span> <span style="font-size:12px;color:#888780">Agentic Commerce Protocol</span></div>
+    <span class="badge badge-purple">L2 커머스 오케스트레이션</span>
+  </div>
+  <div class="kv"><span class="kv-key">개발</span><span class="kv-val">OpenAI + Stripe · 2025.09 출시</span></div>
+  <div class="kv"><span class="kv-key">핵심 기능</span><span class="kv-val">채팅→구매 · 체크아웃 집중 · 분쟁·환불·에스크로</span></div>
+  <div class="kv"><span class="kv-key">승인 방식</span><span class="kv-val">Stripe SPT (1회용 토큰, 카드 정보 미노출)</span></div>
+  <div class="kv"><span class="kv-key">결제 수단</span><span class="kv-val">카드 · PayPal · BNPL · PYUSD(시범)</span></div>
+  <div class="kv"><span class="kv-key">라이브 플랫폼</span><span class="kv-val">ChatGPT · MS Copilot · Perplexity</span></div>
+  <div class="kv"><span class="kv-key">특이사항</span><span class="kv-val">OpenAI가 2026.03 인챗→앱 기반으로 피벗 · 오픈 표준은 유지</span></div>
+</div>
+
+<div class="proto-card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+    <div><span style="font-weight:700;font-size:15px">UCP</span> <span style="font-size:12px;color:#888780">Universal Commerce Protocol</span></div>
+    <span class="badge badge-blue">L2 커머스 오케스트레이션</span>
+  </div>
+  <div class="kv"><span class="kv-key">개발</span><span class="kv-val">Google + Shopify · 2026.01 NRF 발표</span></div>
+  <div class="kv"><span class="kv-key">핵심 기능</span><span class="kv-val">검색→구매 전 과정 · 발견·카탈로그·주문관리</span></div>
+  <div class="kv"><span class="kv-key">승인 방식</span><span class="kv-val">AP2 mandate (암호화 위임장, 취소 가능)</span></div>
+  <div class="kv"><span class="kv-key">결제 수단</span><span class="kv-val">Google Pay · PayPal 예정 · 스테이블코인 핸들러 가능</span></div>
+  <div class="kv"><span class="kv-key">연동 프로토콜</span><span class="kv-val">MCP · A2A · AP2 · REST API</span></div>
+  <div class="kv"><span class="kv-key">ACP 차이</span><span class="kv-val">검색→구매(Google) vs 채팅→구매(OpenAI) · 전 과정 vs 체크아웃 집중</span></div>
+</div>
+
+<div class="proto-card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+    <div><span style="font-weight:700;font-size:15px">AP2</span> <span style="font-size:12px;color:#888780">Agent Payments Protocol</span></div>
+    <span class="badge badge-teal">L3 승인/신뢰</span>
+  </div>
+  <div class="kv"><span class="kv-key">개발</span><span class="kv-val">Google · 60+ 파트너 · 2025 출시</span></div>
+  <div class="kv"><span class="kv-key">핵심 기능</span><span class="kv-val">암호화 mandate로 사용자 승인 증명 · 취소 가능</span></div>
+  <div class="kv"><span class="kv-key">중요 특징</span><span class="kv-val">돈을 직접 움직이지 않음 · UCP가 내부에서 호출하는 구조</span></div>
+  <div class="kv"><span class="kv-key">지원</span><span class="kv-val">카드 + 스테이블코인(x402 확장)</span></div>
+</div>
+
+<div class="proto-card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+    <div><span style="font-weight:700;font-size:15px">MPP</span> <span style="font-size:12px;color:#888780">Machine Payments Protocol</span></div>
+    <span class="badge badge-coral">L4 결제 레일</span>
+  </div>
+  <div class="kv"><span class="kv-key">개발</span><span class="kv-val">Stripe + Tempo · 2026.03.18 출시</span></div>
+  <div class="kv"><span class="kv-key">정산 방식</span><span class="kv-val">세션 예치 → 오프체인 바우처 → 세션 종료 시 1회 온체인</span></div>
+  <div class="kv"><span class="kv-key">처리량</span><span class="kv-val">100,000+ TPS</span></div>
+  <div class="kv"><span class="kv-key">결제 수단</span><span class="kv-val">스테이블코인 + 카드 + BNPL (방법 무관)</span></div>
+  <div class="kv"><span class="kv-key">ACP 관계</span><span class="kv-val">Stripe Agentic Commerce Suite 내에서 ACP와 병행 가능</span></div>
+  <div class="kv"><span class="kv-key">최적 시나리오</span><span class="kv-val">LLM 추론 · 스트리밍 · 고빈도 연속 API 호출</span></div>
+</div>
+
+<div class="proto-card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+    <div><span style="font-weight:700;font-size:15px">x402</span> <span style="font-size:12px;color:#888780">HTTP 402 Payment Protocol</span></div>
+    <span class="badge badge-coral">L4 결제 레일</span>
+  </div>
+  <div class="kv"><span class="kv-key">개발</span><span class="kv-val">Coinbase · V1 2025.09 / V2 2025.12</span></div>
+  <div class="kv"><span class="kv-key">V1 설계</span><span class="kv-val">Stateless · 요청마다 온체인 서명 (단순성 우선)</span></div>
+  <div class="kv"><span class="kv-key">V2 변경</span><span class="kv-val">세션 도입 · 지갑 기반 인증 → MPP 방향으로 수렴</span></div>
+  <div class="kv"><span class="kv-key">결제 수단</span><span class="kv-val">USDC 전용 · Base L2 주력</span></div>
+  <div class="kv"><span class="kv-key">실적</span><span class="kv-val">50M+ 트랜잭션 (Google 생태계 연동)</span></div>
+  <div class="kv"><span class="kv-key">최적 시나리오</span><span class="kv-val">단발성 API · 데이터셋 구매 · 일회성 서비스</span></div>
+</div>
+
+<div class="note">MPP vs x402 구분 기준은 금액이 아닌 빈도·패턴이다. x402는 "HTTP 요청 1건 = 결제 1건" 철학에서 출발했고(V1), MPP는 처음부터 고빈도 세션을 설계했다. V2에서 x402도 세션을 도입해 두 프로토콜은 방향이 수렴 중이다. $100짜리 데이터셋도 x402로 가능 — 상한 없음.</div>
+</div>
+
+<!-- ═══ TAB 3: 진입점별 흐름 ═══ -->
+<div id="tab-flows" class="panel">
+<p class="section-title">진입점별 실제 결제 경로</p>
+
+<div class="layer-label">경로 A — ChatGPT (ACP)</div>
+<div class="flow-path" style="margin-bottom:6px">
+  <div class="flow-step"><div class="flow-step-label">커머스</div><div class="flow-step-val">ACP</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">승인</div><div class="flow-step-val">Stripe SPT</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:110px"><div class="flow-step-label">결제 레일</div><div class="flow-step-val">Stripe (+MPP 가능)</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:120px"><div class="flow-step-label">지갑</div><div class="flow-step-val">저장카드 / PayPal</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">통화</div><div class="flow-step-val">USD / PYUSD</div></div>
+</div>
+<div style="font-size:12px;color:#888780;margin-bottom:4px">PayPal = 결제수단 + 가맹점 채널 2역할 동시 수행</div>
+<div style="font-size:12px;color:#5f5e5a;margin-bottom:16px">가맹점: Etsy · Shopify(1M+) · PayPal 파트너 / <span style="color:#a32d2d">Amazon 제외(크롤러 차단)</span></div>
+
+<div class="layer-label">경로 B — Google AI Mode / Gemini (UCP)</div>
+<div class="flow-path" style="margin-bottom:6px">
+  <div class="flow-step"><div class="flow-step-label">커머스</div><div class="flow-step-val">UCP</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">승인</div><div class="flow-step-val">AP2 mandate</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:110px"><div class="flow-step-label">결제 레일</div><div class="flow-step-val">AP2 → PSP</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">지갑</div><div class="flow-step-val">Google Wallet</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">통화</div><div class="flow-step-val">USD</div></div>
+</div>
+<div style="font-size:12px;color:#888780;margin-bottom:4px">사이트 이탈 없이 Google 표면에서 완결 · 가맹점이 판매자 지위 유지</div>
+<div style="font-size:12px;color:#5f5e5a;margin-bottom:16px">가맹점: Etsy·Wayfair·Shopify·Walmart·Target 외 20+ 파트너</div>
+
+<div class="layer-label">경로 C — MS Copilot (ACP)</div>
+<div class="flow-path" style="margin-bottom:6px">
+  <div class="flow-step"><div class="flow-step-label">커머스</div><div class="flow-step-val">ACP</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:120px"><div class="flow-step-label">승인</div><div class="flow-step-val">MC Agent Pay + SPT</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">결제 레일</div><div class="flow-step-val">PayPal / Stripe</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">지갑</div><div class="flow-step-val">Copilot Wallet</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">통화</div><div class="flow-step-val">USD</div></div>
+</div>
+<div style="font-size:12px;color:#5f5e5a;margin-bottom:16px">가맹점: Shopify 자동등록(옵트아웃 방식) · Etsy · Bing·Edge·MSN 확장 예정</div>
+
+<div class="layer-label">경로 D — Perplexity (자체 + PayPal)</div>
+<div class="flow-path" style="margin-bottom:6px">
+  <div class="flow-step" style="min-width:100px"><div class="flow-step-label">커머스</div><div class="flow-step-val">Buy with Pro</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:110px"><div class="flow-step-label">승인</div><div class="flow-step-val">PayPal 계정 인증</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:110px"><div class="flow-step-label">결제 레일</div><div class="flow-step-val">PayPal + Firmly</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">지갑</div><div class="flow-step-val">PayPal Wallet</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step"><div class="flow-step-label">통화</div><div class="flow-step-val">USD</div></div>
+</div>
+<div style="font-size:12px;color:#5f5e5a;margin-bottom:16px">5000+ 가맹점 · Firmly = 멀티플랫폼 추상화 레이어 / Amazon 접근 시도 → 법원 명령 차단(2026.03)</div>
+
+<div class="layer-label">경로 E — 자율 에이전트 M2M (MPP / x402)</div>
+<div class="flow-path" style="margin-bottom:6px">
+  <div class="flow-step" style="min-width:90px"><div class="flow-step-label">커머스 없음</div><div class="flow-step-val">직접 이동</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:120px"><div class="flow-step-label">승인</div><div class="flow-step-val">지갑 서명 (EIP-3009)</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:120px"><div class="flow-step-label">결제 레일</div><div class="flow-step-val">MPP 또는 x402</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:120px"><div class="flow-step-label">지갑</div><div class="flow-step-val">Agentic Wallets</div></div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-step" style="min-width:100px"><div class="flow-step-label">통화</div><div class="flow-step-val">USDC · Base L2</div></div>
+</div>
+<div style="font-size:12px;color:#5f5e5a;margin-bottom:10px">수취인: Browserbase · PostalForm · LLM 등 API 서비스 · 온체인 직접 수취</div>
+
+<div class="amazon-box">
+  <div style="font-size:13px;font-weight:600;margin-bottom:4px;color:#a32d2d">Amazon — 폐쇄 생태계 (독립 경로)</div>
+  <div style="font-size:12px;color:#791F1F;line-height:1.7">외부 AI 크롤러 전면 차단(robots.txt) · Perplexity Comet 법원 명령 차단(2026.03) · 자체 Rufus + Buy for Me만 허용 · ACP·UCP 미참여</div>
+</div>
+</div>
+
+<!-- ═══ TAB 4: 결제 레일 심화 ═══ -->
+<div id="tab-rail" class="panel">
+<p class="section-title">MPP vs x402 — 결제 레일 심화 비교</p>
+
+<div class="grid2" style="margin-bottom:20px">
+  <div class="card">
+    <div class="card-title">MPP <span style="font-size:12px;font-weight:400;color:#888780">Machine Payments Protocol</span></div>
+    <div class="kv"><span class="kv-key">출시</span><span class="kv-val">2026.03.18 (Stripe + Tempo)</span></div>
+    <div class="kv"><span class="kv-key">정산 방식</span><span class="kv-val">세션 예치 → 오프체인 바우처 → 세션 종료 시 1회 온체인</span></div>
+    <div class="kv"><span class="kv-key">설계 목표</span><span class="kv-val">고빈도 M2M · 처음부터 세션 네이티브</span></div>
+    <div class="kv"><span class="kv-key">처리량</span><span class="kv-val">100,000+ TPS</span></div>
+    <div class="kv"><span class="kv-key">결제 수단</span><span class="kv-val">스테이블코인 + 카드 + BNPL (방법 무관)</span></div>
+    <div class="kv"><span class="kv-key">Facilitator</span><span class="kv-val">불필요 (Stripe·Visa 직접 확장)</span></div>
+    <div class="kv"><span class="kv-key">표준화</span><span class="kv-val">IETF HTTP 402 공식 스펙 제출 중</span></div>
+    <div class="kv"><span class="kv-key">적합 시나리오</span><span class="kv-val">LLM 추론 · 스트리밍 · 연속 API</span></div>
+  </div>
+  <div class="card">
+    <div class="card-title">x402 <span style="font-size:12px;font-weight:400;color:#888780">HTTP 402 Payment Protocol</span></div>
+    <div class="kv"><span class="kv-key">출시</span><span class="kv-val">V1 2025.09 / V2 2025.12 (Coinbase)</span></div>
+    <div class="kv"><span class="kv-key">V1 정산</span><span class="kv-val">요청마다 온체인 서명 (stateless HTTP 철학)</span></div>
+    <div class="kv"><span class="kv-key">V2 변경</span><span class="kv-val">세션 도입 · 지갑 기반 인증</span></div>
+    <div class="kv"><span class="kv-key">설계 목표</span><span class="kv-val">HTTP 네이티브 단순성 · 단발 결제 완결</span></div>
+    <div class="kv"><span class="kv-key">결제 수단</span><span class="kv-val">USDC 전용 (Base L2 주력)</span></div>
+    <div class="kv"><span class="kv-key">Facilitator</span><span class="kv-val">필요 (V2에서 모듈화·플러그인 가능)</span></div>
+    <div class="kv"><span class="kv-key">실적</span><span class="kv-val">50M+ 트랜잭션 처리</span></div>
+    <div class="kv"><span class="kv-key">적합 시나리오</span><span class="kv-val">단발 API · 데이터셋 · 일회성 서비스</span></div>
+  </div>
+</div>
+
+<p class="section-title">x402 V1 → V2 수렴 과정</p>
+<div class="compare-box" style="margin-bottom:16px">
+  <div class="two-col">
+    <div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:6px;color:#5f5e5a">x402 V1 설계 선택 이유</div>
+      <div style="font-size:12px;color:#5f5e5a;line-height:1.7">HTTP는 본래 stateless. 요청 하나가 독립 완결. 이 철학을 결제에 그대로 적용 → 서버가 클라이언트 상태를 기억하지 않아도 됨 · 세션 관리 인프라 불필요 · 구현 단순. "가장 단순한 HTTP 네이티브 결제"가 목표.</div>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:6px;color:#5f5e5a">V2에서 세션 도입한 이유</div>
+      <div style="font-size:12px;color:#5f5e5a;line-height:1.7">스트리밍·고빈도 API에서 매 요청마다 온체인 서명은 latency + 비용 문제. 현실 수요에 밀려 MPP가 처음부터 설계한 세션 모델을 뒤늦게 수용. 두 프로토콜은 방향이 수렴 중.</div>
+    </div>
+  </div>
+</div>
+
+<p class="section-title">금액 vs 빈도 — 어떤 기준으로 나뉘는가</p>
+<div class="compare-box" style="margin-bottom:16px">
+  <div class="note" style="margin-top:0;margin-bottom:10px">구분 기준은 결제 금액이 아니라 빈도와 패턴이다.</div>
+  <div class="two-col">
+    <div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:4px">x402가 적합한 경우</div>
+      <div style="font-size:12px;color:#5f5e5a;line-height:1.7">단발성 · 비정기 · 온체인 즉시 증명 필요. $100짜리 데이터셋을 한 번 사는 것도 x402로 가능 — 금액 상한 없음.</div>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:4px">MPP가 적합한 경우</div>
+      <div style="font-size:12px;color:#5f5e5a;line-height:1.7">같은 서비스를 연속·반복 호출. $0.001짜리를 초당 수백 번 호출하는 경우가 MPP 설계 목표. 세션으로 묶어 최종 1회 정산.</div>
+    </div>
+  </div>
+</div>
+
+<p class="section-title">5단계 에이전트 결제 도입 경로</p>
+<div class="card">
+  <div class="kv"><span class="kv-key">1단계</span><span class="kv-val">AI 의사결정 보조 · 최종 결제는 인간 확인 (현재 대부분 여기)</span></div>
+  <div class="kv"><span class="kv-key">2단계</span><span class="kv-val">AI가 프로세스 시작 · 최종 확인은 인간 유지 (Visa TAP 준비 중)</span></div>
+  <div class="kv"><span class="kv-key">3단계</span><span class="kv-val">제한된 사전승인 · 규칙 내 자율 실행 (Google AP2, MPP 세션)</span></div>
+  <div class="kv"><span class="kv-key">4단계</span><span class="kv-val">에이전트 자체 지갑 보유 · 자율 지출·수취 (Coinbase Agentic Wallets)</span></div>
+  <div class="kv"><span class="kv-key">5단계</span><span class="kv-val">기계 간 연속 자동 거래 표준화 (MPP 메인넷 · 아직 초기)</span></div>
+</div>
+<div class="note">현실적 평가: 업계는 1→2단계를 거쳐 3→4단계로 진행 중. 5단계는 아직 점진적 접근. 기술은 앞서 있지만 실제 대규모 수요는 아직 따라잡지 못하고 있다. (CoinDesk 2026.03)</div>
+</div>
+
+</div>
+
+<div style="margin-top:32px;padding-top:16px;border-top:1px solid #d3d1c7;font-size:11px;color:#b4b2a9">
+  출처: PANews (Stablehunter) · Stripe 공식 블로그 · Google Developers Blog · Coinbase 공식 발표 · Crossmint · CoinDesk · GeekWire 외 · 2026년 3월 기준
+</div>
+
+</div>
+
+<script>
+function showTab(id){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
